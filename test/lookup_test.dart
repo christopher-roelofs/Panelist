@@ -16,6 +16,7 @@ import 'package:panelist/core/metadata/lookup/metron_provider.dart';
 import 'package:panelist/data/database.dart';
 import 'package:panelist/library/info_lookup.dart';
 import 'package:panelist/library/library_model.dart';
+import 'package:panelist/library/publisher_aliases.dart';
 import 'package:path/path.dart' as p;
 
 Map<String, Object?> summary(
@@ -696,6 +697,29 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('a new publisher drops the old imprint', () async {
+      final doc = ComicInfoDocument.parse(
+        '<ComicInfo><Publisher>Skybound</Publisher>'
+        '<Imprint>Image - Skybound</Imprint></ComicInfo>',
+      );
+      await applyIssue(fake([]), doc, 321297, const PublisherAliases());
+      expect((doc['Publisher'], doc['Imprint']), ('Image', null));
+    });
+
+    test('the same publisher keeps the imprint', () async {
+      final doc = ComicInfoDocument.parse(
+        '<ComicInfo><Publisher>Image Comics</Publisher>'
+        '<Imprint>Skybound</Imprint></ComicInfo>',
+      );
+      await applyIssue(
+        fake([]),
+        doc,
+        321297,
+        const PublisherAliases({'Image': 'Image Comics'}),
+      );
+      expect((doc['Publisher'], doc['Imprint']), ('Image Comics', 'Skybound'));
     });
 
     test('applies an issue like ComicTagger', () async {

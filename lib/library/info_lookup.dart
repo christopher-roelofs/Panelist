@@ -140,6 +140,29 @@ String providerNames(List<LookupProvider> providers) {
   );
 }
 
+/// Writes issue [id] from [provider] into [doc], with the user's publisher
+/// names. When that changes the publisher and the provider gives no
+/// imprint, the old imprint goes too: it belonged to the old publisher
+/// (Comixology's `Image` / `Image - Skybound`, now Metron's `Skybound`).
+Future<void> applyIssue(
+  LookupProvider provider,
+  ComicInfoDocument doc,
+  int id,
+  PublisherAliases aliases, {
+  DateTime? now,
+}) async {
+  final publisher = doc['Publisher'];
+  final imprint = doc['Imprint'];
+  await provider.apply(doc, id, now: now);
+  doc['Publisher'] = aliases.apply(doc['Publisher']);
+  final changed =
+      publisher != null &&
+      normalizeName(doc['Publisher'] ?? '') != normalizeName(publisher);
+  if (changed && imprint != null && doc['Imprint'] == imprint) {
+    doc['Imprint'] = null;
+  }
+}
+
 /// A comic the batch couldn't match on its own.
 typedef Unmatched = ({LibraryComic comic, String reason});
 
@@ -224,8 +247,7 @@ Future<TagResult> tagComics(
             }
             id = match.id;
           }
-          await provider.apply(doc, id);
-          doc['Publisher'] = aliases.apply(doc['Publisher']);
+          await applyIssue(provider, doc, id, aliases);
           await saveComicInfo(db, comic, doc);
           await afterSave?.call(comic, doc);
           tagged++;
@@ -803,9 +825,8 @@ class _ChooseDialogState extends ConsumerState<_ChooseDialog> {
   Future<void> _pick(IssueCandidate r) async {
     setState(() => _busy = true);
     try {
-      await r.provider.apply(widget.doc, r.id);
       final aliases = await ref.read(publisherAliasesProvider.future);
-      widget.doc['Publisher'] = aliases.apply(widget.doc['Publisher']);
+      await applyIssue(r.provider, widget.doc, r.id, aliases);
       // Later issues of this series are found by its ID.
       r.provider
         ..rememberSeries(widget.series, r)
