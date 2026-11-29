@@ -14,6 +14,7 @@ import '../core/sources/page_source.dart';
 import '../core/util/file_names.dart';
 import '../data/database.dart';
 import '../platform/android_documents.dart';
+import '../share/remote_library.dart';
 
 /// A comic file found in a library folder.
 typedef FoundFile = ({
@@ -130,6 +131,22 @@ class ScanStatus {
   final int total;
 }
 
+/// How many times each book's cover was written while the app ran, so covers
+/// already on screen load the new file (see `LibraryCover`).
+final coverVersionsProvider = NotifierProvider<CoverVersions, Map<String, int>>(
+  CoverVersions.new,
+);
+
+class CoverVersions extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => const {};
+
+  void bump(Iterable<String> bookIds) {
+    if (bookIds.isEmpty) return;
+    state = {...state, for (final id in bookIds) id: (state[id] ?? 0) + 1};
+  }
+}
+
 /// Where cover thumbnails are stored, as `<bookId>.png`. Overridden in
 /// `main` (and tests).
 final coversDirProvider = Provider<Directory>(
@@ -242,6 +259,9 @@ class LibraryScanner extends Notifier<ScanStatus> {
         if (c.cover case final png?) {
           await File(p.join(covers.path, '${idFileName(c.bookId)}.png'))
               .writeAsBytes(png);
+          if (ref.mounted) {
+            ref.read(coverVersionsProvider.notifier).bump([c.bookId]);
+          }
         }
         final info = c.info;
         await db.updateEntry(
@@ -271,15 +291,27 @@ class LibraryScanner extends Notifier<ScanStatus> {
     if (ref.mounted) await _removeUnusedCovers(db, covers);
   }
 
-  /// Deletes covers of comics no longer in the library.
+  /// Deletes covers of comics no longer in the library (nor in a paired
+  /// computer's).
   Future<void> _removeUnusedCovers(AppDatabase db, Directory covers) async {
+    Directory? shareCache;
+    try {
+      shareCache = ref.read(shareDirsProvider).cache;
+    } on Object {
+      // Not set up (tests): only this device's comics.
+    }
     final used = {
       for (final root in await db.roots())
         for (final e in await db.entriesOf(root.id))
           if (e.bookId case final id?) '${idFileName(id)}.png',
+      if (shareCache != null)
+        for (final id in await pairedBookIds(db, shareCache))
+          '${idFileName(id)}.png',
     };
     await for (final f in covers.list()) {
-      if (f is File && !used.contains(p.basename(f.path))) {
+      if (f is File &&
+          f.path.endsWith('.png') &&
+          !used.contains(p.basename(f.path))) {
         try {
           await f.delete();
         } on FileSystemException {

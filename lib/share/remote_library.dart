@@ -41,6 +41,24 @@ final shareDirsProvider = Provider<({Directory cache, Directory downloads})>(
   (ref) => throw UnimplementedError('shareDirsProvider must be overridden'),
 );
 
+/// The book IDs in the lists kept for paired libraries (in [cache]), whose
+/// covers this device keeps alongside its own.
+Future<Set<String>> pairedBookIds(AppDatabase db, Directory cache) async {
+  final ids = <String>{};
+  for (final lib in await db.remoteLibraryList()) {
+    try {
+      final f = File(p.join(cache.path, 'library-${lib.id}.json'));
+      final j = jsonDecode(await f.readAsString()) as Map;
+      for (final c in j['comics'] as List) {
+        if ((c as Map)['id'] case final String id) ids.add(id);
+      }
+    } on Object {
+      // No list kept yet: nothing fetched for it either.
+    }
+  }
+  return ids;
+}
+
 // --- Paired libraries ----------------------------------------------------
 
 final remoteLibrariesProvider = StreamProvider<List<RemoteLibrary>>(
@@ -150,6 +168,7 @@ class RemoteComicsNotifier extends Notifier<RemoteComics> {
 
   @override
   RemoteComics build() {
+    ref.onDispose(() => _recheck?.cancel());
     unawaited(_loadCache().then((_) => refresh()));
     return const RemoteComics(loading: true);
   }
@@ -220,6 +239,8 @@ class RemoteComicsNotifier extends Notifier<RemoteComics> {
   }
 
   bool _fetchingCovers = false;
+  Timer? _recheck;
+  int? _coverless;
 
   Future<void> _fetchCovers(ShareClient client) async {
     if (_fetchingCovers) return;
@@ -229,6 +250,20 @@ class RemoteComicsNotifier extends Notifier<RemoteComics> {
     } finally {
       _fetchingCovers = false;
     }
+    if (!ref.mounted) return;
+    // The computer may still be making covers (it was refreshing): look
+    // again while that number keeps going down.
+    final coverless = coversToFetch(
+      state.comics,
+      ref.read(coversDirProvider),
+    ).length;
+    if (coverless > 0 && (_coverless == null || coverless < _coverless!)) {
+      _recheck?.cancel();
+      _recheck = Timer(const Duration(seconds: 20), () {
+        if (ref.mounted) unawaited(refresh());
+      });
+    }
+    _coverless = coverless;
   }
 
   Future<void> _fetchMissingCovers(
@@ -238,29 +273,67 @@ class RemoteComicsNotifier extends Notifier<RemoteComics> {
     final dir = ref.read(coversDirProvider);
     await dir.create(recursive: true);
     if (!ref.mounted) return;
-    var fetched = 0;
-    for (final c in comics) {
-      final f = File(p.join(dir.path, '${idFileName(c.id)}.png'));
-      if (f.existsSync()) continue;
-      try {
-        await f.writeAsBytes(await client.cover(c.id));
-        fetched++;
-        // Show covers as they come, a batch at a time.
-        if (fetched % 24 == 0 && ref.mounted) {
-          PaintingBinding.instance.imageCache.clear();
-          state = state.copyWith();
+    final todo = coversToFetch(comics, dir);
+    var next = 0;
+    var shown = DateTime.now();
+    final unshown = <String>[];
+    void show() {
+      ref.read(coverVersionsProvider.notifier).bump([...unshown]);
+      shown = DateTime.now();
+      unshown.clear();
+    }
+
+    Future<void> worker() async {
+      while (next < todo.length && ref.mounted) {
+        final c = todo[next++];
+        final f = File(p.join(dir.path, '${idFileName(c.id)}.png'));
+        final part = File('${f.path}.part');
+        try {
+          await part.writeAsBytes(await client.cover(c.id));
+          if (c.cover case final made?) {
+            await part.setLastModified(
+              DateTime.fromMillisecondsSinceEpoch(made),
+            );
+          }
+          await part.rename(f.path);
+          unshown.add(c.id);
+        } on ShareException {
+          // Gone since the list: the next refresh tries again.
+        } on FileSystemException {
+          // Couldn't save it: the same.
         }
-      } on ShareException {
-        // No cover there (or gone): the placeholder shows.
+        // Show covers as they come, a few times a second at most.
+        if (unshown.isNotEmpty &&
+            ref.mounted &&
+            DateTime.now().difference(shown) > const Duration(seconds: 1)) {
+          show();
+        }
       }
-      if (!ref.mounted) return;
     }
-    if (fetched > 0 && ref.mounted) {
-      PaintingBinding.instance.imageCache.clear();
-      state = state.copyWith();
-    }
+
+    // A few at once: each is small, so waiting on the network dominates.
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+    if (unshown.isNotEmpty && ref.mounted) show();
   }
 }
+
+/// The comics whose cover to fetch: this device has none, or the computer
+/// says when it made its own ([RemoteComic.cover]) and this copy is older
+/// (compared to the second, as some file systems keep no finer times). A
+/// computer that doesn't say (an older Panelist, or no cover yet) is asked
+/// for missing ones only.
+List<RemoteComic> coversToFetch(
+  Iterable<RemoteComic> comics,
+  Directory dir,
+) => [
+  for (final c in comics)
+    if (File(p.join(dir.path, '${idFileName(c.id)}.png')).statSync()
+        case final s
+        when s.type == FileSystemEntityType.notFound ||
+            (c.cover != null &&
+                s.modified.millisecondsSinceEpoch ~/ 1000 != c.cover! ~/ 1000))
+      c,
+];
 
 /// The library being shown, as roots and comics like this device's own (one
 /// root named after the computer).
@@ -499,7 +572,11 @@ class RemoteAccess {
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 5), syncAll);
     });
-    _periodic = Timer.periodic(const Duration(minutes: 5), (_) => syncAll());
+    // With the list (unchanged costs nothing), so new covers come too.
+    _periodic = Timer.periodic(
+      const Duration(minutes: 5),
+      (_) => syncAll(refresh: true),
+    );
     _lifecycle = AppLifecycleListener(onResume: () => syncAll(refresh: true));
     unawaited(
       Future<void>.delayed(const Duration(seconds: 2), () async {

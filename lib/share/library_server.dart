@@ -221,6 +221,7 @@ class LibraryServer {
           RemoteComic.fromEntry(
             e,
             publisher: publisherName?.call(e.publisher),
+            cover: _coverStamp(e.bookId!),
           ).toJson(),
       ],
     });
@@ -240,6 +241,15 @@ class LibraryServer {
                 ..limit(1))
               .get())
           .firstOrNull;
+
+  /// When [id]'s cover was made, or null if there's none yet. Part of the
+  /// list (and its ETag), so devices see new and changed covers.
+  int? _coverStamp(String id) {
+    final s = File(p.join(coversDir.path, '${idFileName(id)}.png')).statSync();
+    return s.type == FileSystemEntityType.notFound
+        ? null
+        : s.modified.millisecondsSinceEpoch;
+  }
 
   Future<Response> _cover(Request request, String id) async {
     final f = File(p.join(coversDir.path, '${idFileName(id)}.png'));

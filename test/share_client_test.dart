@@ -363,4 +363,32 @@ void main() {
     expect((await device.book(id))!.currentPage, mine.currentPage);
     client.close();
   });
+
+  test('covers to fetch: new or changed on the computer', () {
+    final covers = Directory.systemTemp.createTempSync('covers');
+    addTearDown(() => covers.deleteSync(recursive: true));
+    RemoteComic comic(String id, int? cover) => RemoteComic(
+      id: id,
+      folder: '',
+      fileName: '$id.cbz',
+      size: 1,
+      cover: cover,
+    );
+    final made = DateTime(2026, 11, 29, 12).millisecondsSinceEpoch;
+    File(p.join(covers.path, 'same.png'))
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(made + 400));
+    File(p.join(covers.path, 'same, none said.png')).writeAsBytesSync([1]);
+    File(p.join(covers.path, 'older.png'))
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(DateTime(2026));
+    final todo = coversToFetch([
+      comic('same', made),
+      comic('older', made),
+      comic('missing', made),
+      comic('none said', null),
+      comic('same, none said', null),
+    ], covers);
+    expect([for (final c in todo) c.id], ['older', 'missing', 'none said']);
+  });
 }

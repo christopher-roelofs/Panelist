@@ -738,20 +738,42 @@ class LibraryCover extends ConsumerWidget {
       borderRadius: BorderRadius.circular(6),
       child: id == null
           ? placeholder()
-          : Image.file(
-              File(
-                p.join(
-                  ref.watch(coversDirProvider).path,
-                  '${idFileName(id)}.png',
+          : Image(
+              image: ResizeImage(
+                _CoverImage(
+                  File(
+                    p.join(
+                      ref.watch(coversDirProvider).path,
+                      '${idFileName(id)}.png',
+                    ),
+                  ),
+                  ref.watch(coverVersionsProvider.select((v) => v[id] ?? 0)),
                 ),
+                width: 320,
               ),
               fit: BoxFit.cover,
-              cacheWidth: 320,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => placeholder(),
             ),
     );
   }
+}
+
+/// A cover file at one [version]: a newly written cover is a new image, so
+/// it loads where the old one (or the placeholder) was showing.
+class _CoverImage extends FileImage {
+  const _CoverImage(super.file, this.version);
+
+  final int version;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CoverImage &&
+      other.file.path == file.path &&
+      other.version == version;
+
+  @override
+  int get hashCode => Object.hash(file.path, version);
 }
 
 class _Tile extends StatelessWidget {

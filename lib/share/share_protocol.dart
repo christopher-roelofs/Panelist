@@ -30,23 +30,28 @@ class RemoteComic {
     this.year,
     this.publisher,
     this.title,
+    this.cover,
   });
 
   /// [publisher] overrides the entry's (named by the user's rules).
-  factory RemoteComic.fromEntry(LibraryEntry e, {String? publisher}) =>
-      RemoteComic(
-        id: e.bookId!,
-        folder: e.folder,
-        fileName: e.fileName,
-        size: e.size,
-        pageCount: e.pageCount,
-        series: e.series,
-        number: e.number,
-        volume: e.volume,
-        year: e.year,
-        publisher: publisher ?? e.publisher,
-        title: e.title,
-      );
+  factory RemoteComic.fromEntry(
+    LibraryEntry e, {
+    String? publisher,
+    int? cover,
+  }) => RemoteComic(
+    id: e.bookId!,
+    folder: e.folder,
+    fileName: e.fileName,
+    size: e.size,
+    pageCount: e.pageCount,
+    series: e.series,
+    number: e.number,
+    volume: e.volume,
+    year: e.year,
+    publisher: publisher ?? e.publisher,
+    title: e.title,
+    cover: cover,
+  );
 
   factory RemoteComic.fromJson(Map<String, Object?> j) => RemoteComic(
     id: j['id']! as String,
@@ -60,6 +65,7 @@ class RemoteComic {
     year: j['year'] as int?,
     publisher: j['publisher'] as String?,
     title: j['title'] as String?,
+    cover: j['cover'] as int?,
   );
 
   /// The book ID (from the pages, so a downloaded copy has the same one).
@@ -77,6 +83,10 @@ class RemoteComic {
   final String? publisher;
   final String? title;
 
+  /// When the computer made this comic's cover (ms since the epoch); null
+  /// while it has none yet.
+  final int? cover;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'folder': folder,
@@ -89,6 +99,7 @@ class RemoteComic {
     'year': ?year,
     'publisher': ?publisher,
     'title': ?title,
+    'cover': ?cover,
   };
 }
 

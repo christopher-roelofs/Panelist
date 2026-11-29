@@ -177,6 +177,24 @@ void main() {
     expect(again.statusCode, 304);
   });
 
+  test('the list says when each cover was made, so a new one shows', () async {
+    final token = await pair();
+    final r = await call('GET', 'library', token: token);
+    final saga = RemoteComic.fromJson(
+      ((await json(r))['comics']! as List).first as Map<String, Object?>,
+    );
+    final cover = File(p.join(dir.path, 'covers', 'saga1.png'));
+    expect(saga.cover, cover.lastModifiedSync().millisecondsSinceEpoch);
+    cover.setLastModifiedSync(DateTime(2030));
+    final again = await call(
+      'GET',
+      'library',
+      token: token,
+      headers: {'if-none-match': r.headers['etag']!},
+    );
+    expect(again.statusCode, 200);
+  });
+
   test('cover, pages and page images', () async {
     final token = await pair();
     final cover = await call('GET', 'books/saga1/cover', token: token);
