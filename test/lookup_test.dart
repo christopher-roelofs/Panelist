@@ -342,6 +342,36 @@ void main() {
       expect((found.match?.id, found.sure), (9, true));
     });
 
+    test('a zero-padded number is searched without the zeros', () async {
+      final asked = <Uri>[];
+      final c = MetronProvider(
+        'tok',
+        sleep: (_) async {},
+        transport: (uri, _) async {
+          asked.add(uri);
+          return (
+            status: 200,
+            headers: const <String, String>{},
+            body: jsonEncode({
+              'results': [summary(5, 'Oblivion Song', '18')],
+            }),
+          );
+        },
+      );
+      final found = await c.findIssue(series: 'Oblivion Song', number: '#018');
+      expect(asked.single.queryParameters['number'], '18');
+      expect((found.match?.id, found.sure), (5, true));
+    });
+
+    test('searchNumber', () {
+      expect(searchNumber('018'), '18');
+      expect(searchNumber('#018'), '18');
+      expect(searchNumber('000'), '0');
+      expect(searchNumber('007.5'), '7.5');
+      expect(searchNumber('3A'), '3A');
+      expect(searchNumber('½'), '½');
+    });
+
     test('a shorter name only gives a likely match', () async {
       final asked = <String>[];
       final c = fake(

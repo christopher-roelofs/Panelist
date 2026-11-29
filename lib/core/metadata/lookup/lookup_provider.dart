@@ -105,12 +105,17 @@ abstract class LookupProvider {
   ///
   /// No words are special: the file name decides which forms are tried, and
   /// the provider's answers decide which fit ([chooseMatch]).
+  ///
+  /// [number] is searched as the provider writes it ([searchNumber]):
+  /// ComicInfo or a typed `#018` is `18`.
   Future<LookupSearch> findIssue({
     required String series,
     String? number,
     int? year,
     String? publisher,
   }) async {
+    number = number == null ? null : searchNumber(number);
+    if (number != null && number.isEmpty) number = null;
     final name = normalizeName(series);
     final memoryKey = '$id|$name';
     if (cache.seriesFor(memoryKey) case final sid?
@@ -220,6 +225,13 @@ String normalizeName(String s) => s
     .replaceAll('&', 'and')
     .replaceAll(RegExp(r'^the\s+'), '')
     .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+/// An issue number as providers write it: no `#`, no leading zeros
+/// (`#018` → `18`, `000` → `0`, `007.5` → `7.5`).
+String searchNumber(String n) {
+  final t = n.trim().replaceFirst(RegExp(r'^#\s*'), '');
+  return t.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+}
 
 String _normNumber(String n) {
   final t = n.trim().toLowerCase().replaceFirst(RegExp(r'^0+(?=\d)'), '');
