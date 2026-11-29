@@ -1,0 +1,5 @@
+#!/bin/sh
+# Panelist's bundle plus the libarchive it brings (CBR and most CBZ).
+here="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$here/app/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$here/app/panelist" "$@"

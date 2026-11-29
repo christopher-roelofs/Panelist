@@ -125,10 +125,19 @@ Flutter engine, pdfium, sqlite and plugins, but uses the system's GTK 3,
 X11/Wayland, fonts and **libarchive** (CBR and most CBZ won't open without
 it), and needs **glibc 2.34+** (Ubuntu 22.04, Debian 12, Fedora 35 or
 newer).
-- Plan: **Flatpak** on the GNOME runtime (GTK and libarchive included;
-  works on any distro with Flatpak; Flathub for open-source apps).
-- Alternatives: AppImage (one file, bundles libarchive; build on an old
-  distro for glibc), or a tarball with libarchive added to `lib/`.
+- ✅ **AppImage** (`linux/appimage/build.sh`): the bundle plus libarchive
+  and its libraries; built on Ubuntu 22.04 in GitHub Actions, so it runs
+  on glibc 2.35 or newer. Uses the system's GTK 3 and fonts.
+- Later: **Flatpak** on the GNOME runtime (Flathub for open-source apps).
+
+### Builds
+`.github/workflows/build.yml` builds the AppImage, the Windows folder and
+the Android APK on every push to main (downloads under the run's
+artifacts); a `v*` tag also makes a draft GitHub release with all three.
+The APK is signed with the release key when the `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
+secrets are set (else a throwaway debug key, so it won't install over
+another build).
 
 ### Windows
 1. `flutter create --platforms=windows .` to add `windows/`.

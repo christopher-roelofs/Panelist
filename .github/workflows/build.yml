@@ -1,0 +1,164 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+# Builds Panelist for Linux (AppImage), Windows (folder) and Android (APK).
+# A `v*` tag also makes a GitHub release with all three.
+
+jobs:
+  linux:
+    # The oldest supported runner: the AppImage uses the system's glibc, so
+    # it runs on systems at least this new (glibc 2.35: Ubuntu 22.04,
+    # Debian 12, Fedora 36).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools and libarchive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev libarchive-dev xvfb
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build linux --release
+      - name: Package AppImage
+        run: SKIP_BUILD=1 linux/appimage/build.sh
+
+      # Starts the app for a few seconds: catches a missing library.
+      - name: Smoke test
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/data" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          xvfb-run -a build/appimage/Panelist-x86_64.AppImage &
+          sleep 15
+          pgrep -f app/panelist || { echo "Panelist exited"; exit 1; }
+          pkill -f app/panelist || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panelist-linux-x86_64
+          path: build/appimage/Panelist-x86_64.AppImage
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      # libarchive for CBR/CB7/CBT, with permissive codecs only (zlib,
+      # bzip2, xz, zstd, lz4; libarchive's own RAR reader, no unrar).
+      - name: Cache libarchive
+        uses: actions/cache@v4
+        with:
+          path: C:/vcpkg/installed
+          key: vcpkg-libarchive-x64-windows-v1
+      - name: Build libarchive
+        run: vcpkg install "libarchive[core,bzip2,lz4,lzma,zstd]:x64-windows"
+
+      - run: flutter pub get
+      - run: flutter build windows --release
+
+      - name: Bundle
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          # archive.dll and the codecs it loads, next to panelist.exe.
+          Copy-Item "C:/vcpkg/installed/x64-windows/bin/*.dll" $out
+          # The Visual C++ runtime, so it runs without installing it.
+          foreach ($d in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "C:/Windows/System32/$d" $out
+          }
+          Get-ChildItem $out -Filter *.dll | Select-Object Name, Length
+
+      # Starts the app for a few seconds: catches a missing DLL.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process build/windows/x64/runner/Release/panelist.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { throw "panelist.exe exited with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+
+      # GitHub zips the folder for download (one zip, not a zip in a zip).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panelist-windows-x64
+          path: build/windows/x64/runner/Release/
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      # Signed with the release key when the secrets are set (so each build
+      # installs over the last); otherwise with a throwaway debug key.
+      - name: Release key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "No release key: signing with a debug key"
+            exit 0
+          fi
+          echo "$KEYSTORE" | base64 -d > android/release.jks
+          cat > android/key.properties <<EOF
+          storeFile=release.jks
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
+      - run: flutter pub get
+      # libarchive is built from source by the app's CMake (see
+      # android/app/src/main/cpp).
+      - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/panelist.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panelist-android
+          path: build/panelist.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Zip the Windows folder
+        run: cd dist/panelist-windows-x64 && zip -qr ../panelist-windows-x64.zip .
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --generate-notes \
+            dist/panelist-linux-x86_64/Panelist-x86_64.AppImage \
+            dist/panelist-windows-x64.zip \
+            dist/panelist-android/panelist.apk

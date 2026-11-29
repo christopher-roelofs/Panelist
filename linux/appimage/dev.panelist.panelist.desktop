@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Panelist
+Comment=Read comics
+Exec=panelist %F
+Icon=dev.panelist.panelist
+Categories=Graphics;Viewer;
+MimeType=application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cb7;application/x-cbt;application/pdf;
+Terminal=false
