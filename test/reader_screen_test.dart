@@ -257,29 +257,31 @@ void main() {
     expect(find.text('2 / 5'), findsOneWidget);
   });
 
-  testWidgets('flip: the page turns in place over the next one', (
-    tester,
-  ) async {
-    await pump(tester, pageTurn: PageTurn.flip);
-    final controller = tester
-        .widget<PageView>(find.byType(PageView))
-        .controller!;
-    controller.jumpTo(800 * 0.5); // halfway from page 1 to page 2
-    await tester.pump();
-    // Both pages stay where the screen is, not slid aside.
-    final pages = find.byType(ZoomablePage);
-    expect(pages, findsNWidgets(2));
-    for (final page in pages.evaluate()) {
-      final box = page.renderObject! as RenderBox;
-      final origin = box.localToGlobal(Offset.zero);
-      expect(origin.dx, closeTo(0, 1));
-    }
-    controller.jumpTo(800); // turned over
-    await tester.pumpAndSettle();
-    expect(find.text('2 / 5'), findsOneWidget);
-    await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(find.text('3 / 5'), findsOneWidget);
-  });
+  for (final turn in [PageTurn.flip, PageTurn.curl]) {
+    testWidgets('${turn.name}: the page turns in place over the next one', (
+      tester,
+    ) async {
+      await pump(tester, pageTurn: turn);
+      final controller = tester
+          .widget<PageView>(find.byType(PageView))
+          .controller!;
+      controller.jumpTo(800 * 0.5); // halfway from page 1 to page 2
+      await tester.pump();
+      // Both pages stay where the screen is, not slid aside.
+      final pages = find.byType(ZoomablePage);
+      expect(pages, findsNWidgets(2));
+      for (final page in pages.evaluate()) {
+        final box = page.renderObject! as RenderBox;
+        final origin = box.localToGlobal(Offset.zero);
+        expect(origin.dx, closeTo(0, 1));
+      }
+      controller.jumpTo(800); // turned over
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 5'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text('3 / 5'), findsOneWidget);
+    });
+  }
 
   testWidgets('a pinch zooms even if the first finger drifts sideways', (
     tester,

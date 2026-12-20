@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show Drag;
@@ -18,6 +17,7 @@ import 'book_info_dialog.dart';
 import 'end_of_book.dart';
 import 'fit_mode.dart';
 import 'open_book.dart';
+import 'page_turns.dart';
 import 'reader_chrome.dart';
 import 'reader_settings.dart';
 import 'spreads.dart';
@@ -394,8 +394,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               }
               _syncUnits(viewport);
               final unit = _units[_atEnd ? _endIndex - 1 : _unit];
-              final flip =
-                  ref.watch(appPrefsProvider).pageTurn == PageTurn.flip;
+              final pageTurn = ref.watch(appPrefsProvider).pageTurn;
               return Stack(
                 children: [
                   GestureDetector(
@@ -409,14 +408,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           : null,
                       itemCount: _units.length + 1,
                       onPageChanged: _onUnitChanged,
-                      itemBuilder: (context, u) => flip
-                          ? _FlipTurn(
-                              controller: _controller!,
-                              index: u,
-                              width: viewport.width,
-                              child: _item(context, u, viewport),
-                            )
-                          : _item(context, u, viewport),
+                      itemBuilder: (context, u) => PageTurnEffect(
+                        turn: pageTurn,
+                        controller: _controller!,
+                        index: u,
+                        child: _item(context, u, viewport),
+                      ),
                     ),
                   ),
                   ReaderChrome(
@@ -492,98 +489,4 @@ class _PageDrag implements Drag {
       ),
     );
   }
-}
-
-/// The [PageTurn.flip] turn for page view item [index]: the page before
-/// the scroll position swings away around its left edge, towards the
-/// reader, and the one after it stays put beneath, uncovered as the turning
-/// page's edge passes. Elsewhere the item is left where the page view put
-/// it. The tree is the same at every position, so pages keep their state.
-class _FlipTurn extends StatelessWidget {
-  const _FlipTurn({
-    required this.controller,
-    required this.index,
-    required this.width,
-    required this.child,
-  });
-
-  final PageController controller;
-  final int index;
-  final double width;
-  final Widget child;
-
-  /// The turn of a page [fraction] of the way over (0 flat, 1 edge-on),
-  /// about its left edge, with some perspective. The angle is picked so
-  /// that the page's edge moves about evenly with [fraction] (a steady
-  /// rotation barely moves it at first, so a drag would seem to stall).
-  Matrix4 _turn(double fraction) => Matrix4.identity()
-    ..setEntry(3, 2, 0.25 / width)
-    ..rotateY(math.acos(1 - fraction.clamp(0.0, 1.0)));
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
-    builder: (context, child) {
-      final position =
-          controller.hasClients && controller.position.haveDimensions
-          ? controller.page ?? index.toDouble()
-          : index.toDouble();
-      // Where this item is from the scroll position, in pages: below 0 it
-      // is turning away, above 0 it is beneath the turning page.
-      final t = index - position;
-      var shift = 0.0;
-      var turn = 0.0;
-      var clipFrom = 0.0;
-      var shade = 0.0;
-      if (width > 0 && t > -1 && t < 0) {
-        shift = -t * width;
-        turn = -t;
-        shade = 0.5 * -t;
-      } else if (width > 0 && t > 0 && t < 1) {
-        shift = -t * width;
-        // The turning page covers up to its right edge.
-        clipFrom = MatrixUtils.transformPoint(
-          _turn(1 - t),
-          Offset(width, 0),
-        ).dx.clamp(0.0, width);
-        shade = 0.4 * t;
-      }
-      return Transform.translate(
-        offset: Offset(shift, 0),
-        child: Transform(
-          alignment: Alignment.centerLeft,
-          transform: _turn(turn),
-          child: ClipRect(
-            clipper: _ClipFrom(clipFrom),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                child!,
-                IgnorePointer(
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: shade),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-    child: child,
-  );
-}
-
-/// Clips away everything left of [left].
-class _ClipFrom extends CustomClipper<Rect> {
-  const _ClipFrom(this.left);
-
-  final double left;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(left, 0, math.max(left, size.width), size.height);
-
-  @override
-  bool shouldReclip(_ClipFrom old) => old.left != left;
 }

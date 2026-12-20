@@ -13,7 +13,11 @@ enum PageTurn {
 
   /// The page swings away around its left edge, like a book's, showing
   /// the next one beneath it.
-  flip('Flip');
+  flip('Flip'),
+
+  /// The bottom right corner lifts and the page folds back over itself,
+  /// showing the next one past the fold.
+  curl('Curl');
 
   const PageTurn(this.label);
 
