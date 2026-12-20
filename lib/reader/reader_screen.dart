@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show Drag;
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/preferences.dart';
 import '../app/providers.dart';
 import '../core/sources/page_source.dart';
 import '../data/book_extensions.dart';
@@ -347,6 +349,32 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   // ---------------------------------------------------------------------------
 
+  Widget _item(BuildContext context, int u, Size viewport) => u == _endIndex
+      ? EndOfBook(
+          bookId: _src.id,
+          title: _title,
+          onOpenNext: (next) =>
+              openInReader(context, ref, next.location, replace: true),
+          onClose: () => Navigator.of(context).maybePop(),
+        )
+      : ZoomablePage(
+          key: _pageKeys.putIfAbsent(u, GlobalKey.new),
+          source: _src,
+          pages: _units[u],
+          fit: _settings.fit,
+          viewport: viewport,
+          isCurrent: u == _unit,
+          onLockChanged: (locked) {
+            if (u == _unit && locked != _locked) {
+              setState(() => _locked = locked);
+            }
+          },
+          onScrollPastEdge: (dir) {
+            if (u == _unit) _goTo(_unit + dir);
+          },
+          onPageDrag: (_) => _PageDrag(_controller!),
+        );
+
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
@@ -366,6 +394,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               }
               _syncUnits(viewport);
               final unit = _units[_atEnd ? _endIndex - 1 : _unit];
+              final flip =
+                  ref.watch(appPrefsProvider).pageTurn == PageTurn.flip;
               return Stack(
                 children: [
                   GestureDetector(
@@ -379,35 +409,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           : null,
                       itemCount: _units.length + 1,
                       onPageChanged: _onUnitChanged,
-                      itemBuilder: (context, u) => u == _endIndex
-                          ? EndOfBook(
-                              bookId: _src.id,
-                              title: _title,
-                              onOpenNext: (next) => openInReader(
-                                context,
-                                ref,
-                                next.location,
-                                replace: true,
-                              ),
-                              onClose: () => Navigator.of(context).maybePop(),
+                      itemBuilder: (context, u) => flip
+                          ? _FlipTurn(
+                              controller: _controller!,
+                              index: u,
+                              width: viewport.width,
+                              child: _item(context, u, viewport),
                             )
-                          : ZoomablePage(
-                              key: _pageKeys.putIfAbsent(u, GlobalKey.new),
-                              source: _src,
-                              pages: _units[u],
-                              fit: _settings.fit,
-                              viewport: viewport,
-                              isCurrent: u == _unit,
-                              onLockChanged: (locked) {
-                                if (u == _unit && locked != _locked) {
-                                  setState(() => _locked = locked);
-                                }
-                              },
-                              onScrollPastEdge: (dir) {
-                                if (u == _unit) _goTo(_unit + dir);
-                              },
-                              onPageDrag: (_) => _PageDrag(_controller!),
-                            ),
+                          : _item(context, u, viewport),
                     ),
                   ),
                   ReaderChrome(
@@ -483,4 +492,98 @@ class _PageDrag implements Drag {
       ),
     );
   }
+}
+
+/// The [PageTurn.flip] turn for page view item [index]: the page before
+/// the scroll position swings away around its left edge, towards the
+/// reader, and the one after it stays put beneath, uncovered as the turning
+/// page's edge passes. Elsewhere the item is left where the page view put
+/// it. The tree is the same at every position, so pages keep their state.
+class _FlipTurn extends StatelessWidget {
+  const _FlipTurn({
+    required this.controller,
+    required this.index,
+    required this.width,
+    required this.child,
+  });
+
+  final PageController controller;
+  final int index;
+  final double width;
+  final Widget child;
+
+  /// The turn of a page [fraction] of the way over (0 flat, 1 edge-on),
+  /// about its left edge, with some perspective. The angle is picked so
+  /// that the page's edge moves about evenly with [fraction] (a steady
+  /// rotation barely moves it at first, so a drag would seem to stall).
+  Matrix4 _turn(double fraction) => Matrix4.identity()
+    ..setEntry(3, 2, 0.25 / width)
+    ..rotateY(math.acos(1 - fraction.clamp(0.0, 1.0)));
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controller,
+    builder: (context, child) {
+      final position =
+          controller.hasClients && controller.position.haveDimensions
+          ? controller.page ?? index.toDouble()
+          : index.toDouble();
+      // Where this item is from the scroll position, in pages: below 0 it
+      // is turning away, above 0 it is beneath the turning page.
+      final t = index - position;
+      var shift = 0.0;
+      var turn = 0.0;
+      var clipFrom = 0.0;
+      var shade = 0.0;
+      if (width > 0 && t > -1 && t < 0) {
+        shift = -t * width;
+        turn = -t;
+        shade = 0.5 * -t;
+      } else if (width > 0 && t > 0 && t < 1) {
+        shift = -t * width;
+        // The turning page covers up to its right edge.
+        clipFrom = MatrixUtils.transformPoint(
+          _turn(1 - t),
+          Offset(width, 0),
+        ).dx.clamp(0.0, width);
+        shade = 0.4 * t;
+      }
+      return Transform.translate(
+        offset: Offset(shift, 0),
+        child: Transform(
+          alignment: Alignment.centerLeft,
+          transform: _turn(turn),
+          child: ClipRect(
+            clipper: _ClipFrom(clipFrom),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child!,
+                IgnorePointer(
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: shade),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+    child: child,
+  );
+}
+
+/// Clips away everything left of [left].
+class _ClipFrom extends CustomClipper<Rect> {
+  const _ClipFrom(this.left);
+
+  final double left;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(left, 0, math.max(left, size.width), size.height);
+
+  @override
+  bool shouldReclip(_ClipFrom old) => old.left != left;
 }

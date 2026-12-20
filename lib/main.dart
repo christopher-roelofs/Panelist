@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'app/preferences.dart';
 import 'app/providers.dart';
 import 'app/theme.dart';
 import 'core/metadata/lookup/lookup_cache.dart';
@@ -45,6 +46,7 @@ Future<void> main(List<String> args) async {
   final defaults = await ReaderDefaultsNotifier.load(db);
   final libraryPrefs = await LibraryPrefsNotifier.load(db);
   final appTheme = await AppThemeNotifier.load(db);
+  final appPrefs = await AppPrefsNotifier.load(db);
   final shownLibrary = await ShownLibrary.load(db);
   final lookupCache = LookupCache(
     file: File(
@@ -77,6 +79,7 @@ Future<void> main(List<String> args) async {
         )),
         lookupCacheProvider.overrideWithValue(lookupCache),
         appThemeProvider.overrideWith(() => AppThemeNotifier(appTheme)),
+        appPrefsProvider.overrideWith(() => AppPrefsNotifier(appPrefs)),
       ],
       child: PanelistApp(initialPath: args.isEmpty ? null : args.first),
     ),

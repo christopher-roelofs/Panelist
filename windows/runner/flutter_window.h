@@ -10,6 +10,8 @@
 
 #include "win32_window.h"
 
+#include <shellapi.h>
+
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
@@ -32,13 +34,25 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
   // "panelist/window": isFullScreen, setFullScreen(bool), setTitle(String),
-  // as the Linux runner does.
+  // as the Linux runner does, and setMinimizeToTray(bool).
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
   void SetFullScreen(bool full);
   bool full_screen_ = false;
   LONG_PTR saved_style_ = 0;
   WINDOWPLACEMENT saved_placement_ = {sizeof(WINDOWPLACEMENT)};
+
+  // Minimize to tray: when on, minimizing hides the window behind an icon
+  // in the notification area; clicking the icon brings it back.
+  void HideToTray();
+  void RestoreFromTray();
+  void AddTrayIcon();
+  void RemoveTrayIcon();
+  void ShowTrayMenu();
+  bool minimize_to_tray_ = false;
+  bool tray_icon_shown_ = false;
+  // Sent by Explorer when it (re)starts, which drops tray icons.
+  UINT taskbar_created_message_ = 0;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

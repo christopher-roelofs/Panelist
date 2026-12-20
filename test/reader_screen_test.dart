@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:panelist/app/preferences.dart';
 import 'package:panelist/app/providers.dart';
 import 'package:panelist/core/sources/page_source.dart';
 import 'package:panelist/data/book_extensions.dart';
@@ -16,6 +17,7 @@ import 'package:panelist/reader/fit_mode.dart';
 import 'package:panelist/reader/reader_screen.dart';
 import 'package:panelist/reader/reader_settings.dart';
 import 'package:panelist/reader/spreads.dart';
+import 'package:panelist/reader/zoomable_page.dart';
 
 const _portrait = Size(1000, 1500);
 const _wide = Size(2000, 1500);
@@ -69,6 +71,7 @@ void main() {
     ReaderSettings defaults = const ReaderSettings(layout: LayoutMode.single),
     Uint8List? bytes,
     List<LibraryComic> library = const [],
+    PageTurn pageTurn = PageTurn.slide,
   }) async {
     final src = _FakeSource(sizes, bytes);
     final book = (await tester.runAsync(() async {
@@ -89,6 +92,9 @@ void main() {
             () => ReaderDefaultsNotifier(defaults),
           ),
           libraryComicsProvider.overrideWithValue(library),
+          appPrefsProvider.overrideWith(
+            () => AppPrefsNotifier((pageTurn: pageTurn, minimizeToTray: false)),
+          ),
         ],
         child: MaterialApp(
           home: ReaderScreen(source: src, book: book, initialPage: initialPage),
@@ -249,6 +255,30 @@ void main() {
       for (var i = 0; i < 5; i++) const Offset(-120, 0),
     ]);
     expect(find.text('2 / 5'), findsOneWidget);
+  });
+
+  testWidgets('flip: the page turns in place over the next one', (
+    tester,
+  ) async {
+    await pump(tester, pageTurn: PageTurn.flip);
+    final controller = tester
+        .widget<PageView>(find.byType(PageView))
+        .controller!;
+    controller.jumpTo(800 * 0.5); // halfway from page 1 to page 2
+    await tester.pump();
+    // Both pages stay where the screen is, not slid aside.
+    final pages = find.byType(ZoomablePage);
+    expect(pages, findsNWidgets(2));
+    for (final page in pages.evaluate()) {
+      final box = page.renderObject! as RenderBox;
+      final origin = box.localToGlobal(Offset.zero);
+      expect(origin.dx, closeTo(0, 1));
+    }
+    controller.jumpTo(800); // turned over
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 5'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('3 / 5'), findsOneWidget);
   });
 
   testWidgets('a pinch zooms even if the first finger drifts sideways', (

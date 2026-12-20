@@ -27,6 +27,16 @@ Future<void> toggleFullScreen() async => setFullScreen(!await isFullScreen());
 
 Future<void> setWindowTitle(String title) => _invoke('setTitle', title);
 
+/// Whether the window can hide in the notification area (the tray at the
+/// right of the taskbar) when minimized. Windows only.
+bool get canMinimizeToTray => !kIsWeb && Platform.isWindows;
+
+/// When [value], minimizing hides the window and shows an icon in the
+/// notification area that brings it back. Windows only.
+Future<void> setMinimizeToTray(bool value) async {
+  if (canMinimizeToTray) await _invoke('setMinimizeToTray', value);
+}
+
 Future<void> _invoke(String method, Object? args) async {
   if (!isDesktop) return;
   try {

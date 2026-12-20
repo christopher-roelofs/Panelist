@@ -2,6 +2,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/preferences.dart';
 import '../app/theme.dart';
 import '../library/comic_info_editor.dart';
 import '../library/convert_comics.dart';
@@ -9,6 +10,7 @@ import '../library/info_lookup.dart';
 import '../library/library_providers.dart';
 import '../library/library_settings_screen.dart';
 import '../library/publisher_names_screen.dart';
+import '../platform/window.dart';
 import '../share/remote_settings.dart';
 import '../share/share_settings.dart';
 
@@ -20,6 +22,8 @@ class SettingsScreen extends ConsumerWidget {
     final theme = ref.watch(appThemeProvider);
     final notifier = ref.read(appThemeProvider.notifier);
     final roots = ref.watch(libraryRootsProvider).value ?? const [];
+    final prefs = ref.watch(appPrefsProvider);
+    final prefsNotifier = ref.read(appPrefsProvider.notifier);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
@@ -132,6 +136,37 @@ class SettingsScreen extends ConsumerWidget {
               style: text.bodySmall,
             ),
           ),
+          heading('Reading'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text('Page turn', style: text.bodyMedium),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<PageTurn>(
+              showSelectedIcon: false,
+              segments: [
+                for (final t in PageTurn.values)
+                  ButtonSegment(value: t, label: Text(t.label)),
+              ],
+              selected: {prefs.pageTurn},
+              onSelectionChanged: (s) => prefsNotifier.setPageTurn(s.single),
+            ),
+          ),
+          if (canMinimizeToTray) ...[
+            heading('Window'),
+            SwitchListTile(
+              secondary: const Icon(Icons.minimize),
+              title: const Text('Minimize to tray'),
+              subtitle: const Text(
+                'Hide in the notification area at the right of the taskbar '
+                'when minimized',
+              ),
+              value: prefs.minimizeToTray,
+              onChanged: prefsNotifier.setMinimizeToTray,
+            ),
+          ],
           if (canEditMetadata) ...[
             heading('Comic details'),
             const LookupSettings(),
