@@ -34,7 +34,7 @@ done
 cp linux/appimage/AppRun "$appdir/AppRun"
 chmod +x "$appdir/AppRun"
 cp linux/appimage/dev.panelist.panelist.desktop "$appdir/"
-cp android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png \
+cp linux/runner/resources/app_icon.png \
   "$appdir/dev.panelist.panelist.png"
 
 if command -v appimagetool >/dev/null 2>&1; then

@@ -60,6 +60,18 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   fl_method_call_respond(call, response, nullptr);
 }
 
+// Sets the window icon from data/app_icon.png next to the executable, so it
+// shows even when no desktop file is installed. Desktops that match the window
+// to dev.panelist.panelist.desktop use that file's icon instead.
+static void set_window_icon(GtkWindow* window) {
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe == nullptr) return;
+  g_autofree gchar* dir = g_path_get_dirname(exe);
+  g_autofree gchar* path =
+      g_build_filename(dir, "data", "app_icon.png", nullptr);
+  gtk_window_set_icon_from_file(window, path, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -78,6 +90,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "Panelist");
+  set_window_icon(window);
   self->window = window;
   g_signal_connect(window, "window-state-event", G_CALLBACK(window_state_cb),
                    self);

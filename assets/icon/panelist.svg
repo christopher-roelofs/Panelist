@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Panelist app icon. Source for every platform icon: tool/make_icons.sh. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3D7BF5"/>
+      <stop offset="1" stop-color="#1F55C9"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#0A2A70" flood-opacity="0.35"/>
+    </filter>
+    <!-- Bubble: an ellipse with a wedge tail, drawn twice so the outline wraps the union. -->
+    <g id="bubble">
+      <ellipse cx="0" cy="0" rx="168" ry="128"/>
+      <path d="M-96 70 L-168 188 L-10 116 Z"/>
+    </g>
+  </defs>
+  <g id="background">
+    <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  </g>
+  <g id="foreground">
+    <g filter="url(#shadow)">
+      <!-- The page: three panels; the gutters are the background showing through. -->
+      <g transform="rotate(-6 512 512)">
+        <rect x="236" y="208" width="540" height="260" rx="36" fill="#FFFFFF"/>
+        <rect x="236" y="500" width="248" height="316" rx="36" fill="#FFFFFF"/>
+        <rect x="516" y="500" width="260" height="316" rx="36" fill="#FFFFFF"/>
+        <circle cx="344" cy="330" r="46" fill="#F2A900"/>
+        <path d="M410 436 L530 304 L620 398 L672 344 L752 436 Z" fill="#C9D9FB"/>
+        <rect x="282" y="706" width="148" height="24" rx="12" fill="#C9D9FB"/>
+        <rect x="282" y="750" width="100" height="24" rx="12" fill="#C9D9FB"/>
+      </g>
+    </g>
+    <!-- Speech bubble breaking out of the last panel. -->
+    <g transform="translate(700 600) rotate(-6)">
+      <use href="#bubble" fill="#12306F" stroke="#12306F" stroke-width="36" stroke-linejoin="round" filter="url(#shadow)"/>
+      <use href="#bubble" fill="#FFD23F"/>
+      <rect x="-104" y="-58" width="208" height="36" rx="18" fill="#12306F"/>
+      <rect x="-104" y="10" width="144" height="36" rx="18" fill="#12306F"/>
+    </g>
+  </g>
+</svg>
