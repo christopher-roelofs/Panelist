@@ -215,6 +215,7 @@ class LibraryServer {
       for (final e in await db.select(db.libraryEntries).get())
         if (e.bookId != null) e,
     ];
+    final added = await db.addedTimes();
     final body = jsonEncode({
       'comics': [
         for (final e in entries)
@@ -222,6 +223,7 @@ class LibraryServer {
             e,
             publisher: publisherName?.call(e.publisher),
             cover: _coverStamp(e.bookId!),
+            added: added[e.bookId],
           ).toJson(),
       ],
     });

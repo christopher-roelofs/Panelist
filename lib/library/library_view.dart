@@ -24,8 +24,8 @@ import 'promo_cleanup.dart';
 import 'rename_comics.dart';
 
 /// The home screen's scrolling body: [leading] slivers (Continue reading),
-/// then the library, browsable by folder, series or publisher. Back goes
-/// up a level.
+/// then the library, browsable by folder, series or publisher, or as the
+/// comics added last. Back goes up a level.
 class LibraryBrowser extends ConsumerStatefulWidget {
   const LibraryBrowser({
     super.key,
@@ -359,6 +359,15 @@ class _LibraryBrowserState extends ConsumerState<LibraryBrowser> {
     List<LibraryComic> comics,
   ) {
     switch (view) {
+      case LibraryView.recent:
+        return (
+          ['Recently added'],
+          [
+            for (final c in recentlyAdded(comics))
+              _issueItem(c, title: '${c.series} ${c.issueLabel}'),
+          ],
+        );
+
       case LibraryView.series:
         if (_path.isEmpty) {
           return (
@@ -591,27 +600,36 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.end,
               children: [
-                SegmentedButton<LibraryView>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
+                // Four don't quite fit a narrow phone at full size.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SegmentedButton<LibraryView>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    segments: const [
+                      ButtonSegment(
+                        value: LibraryView.folders,
+                        label: Text('Folders'),
+                      ),
+                      ButtonSegment(
+                        value: LibraryView.series,
+                        label: Text('Series'),
+                      ),
+                      ButtonSegment(
+                        value: LibraryView.publishers,
+                        label: Text('Publishers'),
+                      ),
+                      ButtonSegment(
+                        value: LibraryView.recent,
+                        label: Text('Recent'),
+                        tooltip: 'Recently added',
+                      ),
+                    ],
+                    selected: {prefs.view},
+                    onSelectionChanged: (s) => onView(s.single),
                   ),
-                  segments: const [
-                    ButtonSegment(
-                      value: LibraryView.folders,
-                      label: Text('Folders'),
-                    ),
-                    ButtonSegment(
-                      value: LibraryView.series,
-                      label: Text('Series'),
-                    ),
-                    ButtonSegment(
-                      value: LibraryView.publishers,
-                      label: Text('Publishers'),
-                    ),
-                  ],
-                  selected: {prefs.view},
-                  onSelectionChanged: (s) => onView(s.single),
                 ),
                 if (canEditMetadata && !remote)
                   IconButton(

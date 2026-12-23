@@ -2475,6 +2475,209 @@ class LibraryEntriesCompanion extends UpdateCompanion<LibraryEntry> {
   }
 }
 
+class $AddedBooksTable extends AddedBooks
+    with TableInfo<$AddedBooksTable, AddedBook> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AddedBooksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addedMeta = const VerificationMeta('added');
+  @override
+  late final GeneratedColumn<DateTime> added = GeneratedColumn<DateTime>(
+    'added',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, added];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'added_books';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AddedBook> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('added')) {
+      context.handle(
+        _addedMeta,
+        added.isAcceptableOrUnknown(data['added']!, _addedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AddedBook map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AddedBook(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      added: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added'],
+      )!,
+    );
+  }
+
+  @override
+  $AddedBooksTable createAlias(String alias) {
+    return $AddedBooksTable(attachedDatabase, alias);
+  }
+}
+
+class AddedBook extends DataClass implements Insertable<AddedBook> {
+  final String id;
+  final DateTime added;
+  const AddedBook({required this.id, required this.added});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['added'] = Variable<DateTime>(added);
+    return map;
+  }
+
+  AddedBooksCompanion toCompanion(bool nullToAbsent) {
+    return AddedBooksCompanion(id: Value(id), added: Value(added));
+  }
+
+  factory AddedBook.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AddedBook(
+      id: serializer.fromJson<String>(json['id']),
+      added: serializer.fromJson<DateTime>(json['added']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'added': serializer.toJson<DateTime>(added),
+    };
+  }
+
+  AddedBook copyWith({String? id, DateTime? added}) =>
+      AddedBook(id: id ?? this.id, added: added ?? this.added);
+  AddedBook copyWithCompanion(AddedBooksCompanion data) {
+    return AddedBook(
+      id: data.id.present ? data.id.value : this.id,
+      added: data.added.present ? data.added.value : this.added,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedBook(')
+          ..write('id: $id, ')
+          ..write('added: $added')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, added);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AddedBook && other.id == this.id && other.added == this.added);
+}
+
+class AddedBooksCompanion extends UpdateCompanion<AddedBook> {
+  final Value<String> id;
+  final Value<DateTime> added;
+  final Value<int> rowid;
+  const AddedBooksCompanion({
+    this.id = const Value.absent(),
+    this.added = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AddedBooksCompanion.insert({
+    required String id,
+    required DateTime added,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       added = Value(added);
+  static Insertable<AddedBook> custom({
+    Expression<String>? id,
+    Expression<DateTime>? added,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (added != null) 'added': added,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AddedBooksCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? added,
+    Value<int>? rowid,
+  }) {
+    return AddedBooksCompanion(
+      id: id ?? this.id,
+      added: added ?? this.added,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (added.present) {
+      map['added'] = Variable<DateTime>(added.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AddedBooksCompanion(')
+          ..write('id: $id, ')
+          ..write('added: $added, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PairedDevicesTable extends PairedDevices
     with TableInfo<$PairedDevicesTable, PairedDevice> {
   @override
@@ -3289,6 +3492,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SettingsTable settings = $SettingsTable(this);
   late final $LibraryRootsTable libraryRoots = $LibraryRootsTable(this);
   late final $LibraryEntriesTable libraryEntries = $LibraryEntriesTable(this);
+  late final $AddedBooksTable addedBooks = $AddedBooksTable(this);
   late final $PairedDevicesTable pairedDevices = $PairedDevicesTable(this);
   late final $RemoteLibrariesTable remoteLibraries = $RemoteLibrariesTable(
     this,
@@ -3302,6 +3506,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     settings,
     libraryRoots,
     libraryEntries,
+    addedBooks,
     pairedDevices,
     remoteLibraries,
   ];
@@ -4518,6 +4723,143 @@ typedef $$LibraryEntriesTableProcessedTableManager =
       LibraryEntry,
       PrefetchHooks Function()
     >;
+typedef $$AddedBooksTableCreateCompanionBuilder = AddedBooksCompanion Function({
+  required String id,
+  required DateTime added,
+  Value<int> rowid,
+});
+typedef $$AddedBooksTableUpdateCompanionBuilder = AddedBooksCompanion Function({
+  Value<String> id,
+  Value<DateTime> added,
+  Value<int> rowid,
+});
+
+class $$AddedBooksTableFilterComposer
+    extends Composer<_$AppDatabase, $AddedBooksTable> {
+  $$AddedBooksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get added => $composableBuilder(
+    column: $table.added,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AddedBooksTableOrderingComposer
+    extends Composer<_$AppDatabase, $AddedBooksTable> {
+  $$AddedBooksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get added => $composableBuilder(
+    column: $table.added,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AddedBooksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AddedBooksTable> {
+  $$AddedBooksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get added =>
+      $composableBuilder(column: $table.added, builder: (column) => column);
+}
+
+class $$AddedBooksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AddedBooksTable,
+          AddedBook,
+          $$AddedBooksTableFilterComposer,
+          $$AddedBooksTableOrderingComposer,
+          $$AddedBooksTableAnnotationComposer,
+          $$AddedBooksTableCreateCompanionBuilder,
+          $$AddedBooksTableUpdateCompanionBuilder,
+          (
+            AddedBook,
+            BaseReferences<_$AppDatabase, $AddedBooksTable, AddedBook>,
+          ),
+          AddedBook,
+          PrefetchHooks Function()
+        > {
+  $$AddedBooksTableTableManager(_$AppDatabase db, $AddedBooksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AddedBooksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AddedBooksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AddedBooksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<DateTime> added = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AddedBooksCompanion(id: id, added: added, rowid: rowid),
+          createCompanionCallback: ({
+            required String id,
+            required DateTime added,
+            Value<int> rowid = const Value.absent(),
+          }) => AddedBooksCompanion.insert(id: id, added: added, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AddedBooksTable, AddedBook>(table),
+                  BaseReferences<_$AppDatabase, $AddedBooksTable, AddedBook>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AddedBooksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AddedBooksTable,
+      AddedBook,
+      $$AddedBooksTableFilterComposer,
+      $$AddedBooksTableOrderingComposer,
+      $$AddedBooksTableAnnotationComposer,
+      $$AddedBooksTableCreateCompanionBuilder,
+      $$AddedBooksTableUpdateCompanionBuilder,
+      (AddedBook, BaseReferences<_$AppDatabase, $AddedBooksTable, AddedBook>),
+      AddedBook,
+      PrefetchHooks Function()
+    >;
 typedef $$PairedDevicesTableCreateCompanionBuilder =
     PairedDevicesCompanion Function({
       Value<int> id,
@@ -4978,6 +5320,8 @@ class $AppDatabaseManager {
       $$LibraryRootsTableTableManager(_db, _db.libraryRoots);
   $$LibraryEntriesTableTableManager get libraryEntries =>
       $$LibraryEntriesTableTableManager(_db, _db.libraryEntries);
+  $$AddedBooksTableTableManager get addedBooks =>
+      $$AddedBooksTableTableManager(_db, _db.addedBooks);
   $$PairedDevicesTableTableManager get pairedDevices =>
       $$PairedDevicesTableTableManager(_db, _db.pairedDevices);
   $$RemoteLibrariesTableTableManager get remoteLibraries =>

@@ -23,13 +23,16 @@ bool sameSeries(String a, String b) {
 }
 
 class LibraryComic {
-  LibraryComic(this.entry, this.progress, {String? publisher})
+  LibraryComic(this.entry, this.progress, {String? publisher, this.added})
     : publisher = publisher ?? entry.publisher;
 
   final LibraryEntry entry;
 
   /// Null until the book has been opened.
   final BookProgress? progress;
+
+  /// When it was added to the library; null if unknown (not scanned yet).
+  final DateTime? added;
 
   late final ComicName _file = ComicName.parse(entry.fileName);
   late final ComicName? _folder = entry.folder.isEmpty
@@ -265,6 +268,25 @@ List<LibraryComic> searchComics(Iterable<LibraryComic> comics, String query) {
     final s = naturalCompare(a.series, b.series);
     return s != 0 ? s : compareIssues(a, b);
   });
+}
+
+/// The [limit] comics added last, newest first. Ones added together are in
+/// series then issue order.
+List<LibraryComic> recentlyAdded(
+  Iterable<LibraryComic> comics, {
+  int limit = 100,
+}) {
+  final known = [
+    for (final c in comics)
+      if (c.added != null) c,
+  ];
+  known.sort((a, b) {
+    final t = b.added!.compareTo(a.added!);
+    if (t != 0) return t;
+    final s = naturalCompare(a.series, b.series);
+    return s != 0 ? s : compareIssues(a, b);
+  });
+  return known.take(limit).toList();
 }
 
 /// The issue after the book [bookId] in its series (by number, then year,

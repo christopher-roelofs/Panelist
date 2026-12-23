@@ -387,6 +387,7 @@ final shownComicsProvider = Provider<List<LibraryComic>>((ref) {
           title: c.title,
         ),
         progress[c.id],
+        added: c.added,
       ),
   ];
 });

@@ -31,6 +31,7 @@ class RemoteComic {
     this.publisher,
     this.title,
     this.cover,
+    this.added,
   });
 
   /// [publisher] overrides the entry's (named by the user's rules).
@@ -38,6 +39,7 @@ class RemoteComic {
     LibraryEntry e, {
     String? publisher,
     int? cover,
+    DateTime? added,
   }) => RemoteComic(
     id: e.bookId!,
     folder: e.folder,
@@ -51,6 +53,7 @@ class RemoteComic {
     publisher: publisher ?? e.publisher,
     title: e.title,
     cover: cover,
+    added: added,
   );
 
   factory RemoteComic.fromJson(Map<String, Object?> j) => RemoteComic(
@@ -66,6 +69,7 @@ class RemoteComic {
     publisher: j['publisher'] as String?,
     title: j['title'] as String?,
     cover: j['cover'] as int?,
+    added: _time(j['added']),
   );
 
   /// The book ID (from the pages, so a downloaded copy has the same one).
@@ -87,6 +91,10 @@ class RemoteComic {
   /// while it has none yet.
   final int? cover;
 
+  /// When it was added to the computer's library; null if it doesn't say (an
+  /// older Panelist).
+  final DateTime? added;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'folder': folder,
@@ -100,6 +108,7 @@ class RemoteComic {
     'publisher': ?publisher,
     'title': ?title,
     'cover': ?cover,
+    'added': ?_ms(added),
   };
 }
 

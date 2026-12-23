@@ -180,6 +180,26 @@ void main() {
       expect(names('nothing like this'), '');
     });
 
+    test('recently added: newest first, then series and issue order', () {
+      LibraryComic at(String series, String number, int? day) => LibraryComic(
+        entry('', '$series $number.cbz', series: series, number: number),
+        null,
+        added: day == null ? null : DateTime(2026, 1, day),
+      );
+      final all = [
+        at('B', '10', 1),
+        at('Old', '1', null), // not scanned yet
+        at('B', '2', 1),
+        at('A', '1', 1),
+        at('Z', '1', 2),
+      ];
+      List<String> names(List<LibraryComic> l) => [
+        for (final c in l) '${c.series} ${c.number}',
+      ];
+      expect(names(recentlyAdded(all)), ['Z 1', 'A 1', 'B 2', 'B 10']);
+      expect(names(recentlyAdded(all, limit: 2)), ['Z 1', 'A 1']);
+    });
+
     test('next in series', () {
       String? next(String bookId) {
         final c = nextInSeries(comics, bookId);
@@ -355,6 +375,33 @@ void main() {
       expect(covers.listSync().map((f) => p.basename(f.path)), [
         'id-a.cbz.png',
       ]);
+    });
+
+    test('the date added is the first one, kept when files change', () async {
+      final old = DateTime(2020, 5, 1);
+      put('a.cbz').setLastModifiedSync(old);
+      await db.addRoot(p.join(dir.path, 'comics'), 'comics');
+      await scan();
+      // There when the folder was added: goes by the file's date.
+      expect((await db.addedTimes())['id-a.cbz'], old);
+
+      // Added later: now, whatever the file's date.
+      put('b.cbz').setLastModifiedSync(old);
+      await scan();
+      expect((await db.addedTimes())['id-b.cbz']!.isAfter(old), isTrue);
+
+      // Edited, then moved: still the first date.
+      put('a.cbz').writeAsStringSync('longer contents');
+      await scan();
+      Directory(p.join(dir.path, 'comics', 'S')).createSync();
+      File(p.join(dir.path, 'comics', 'a.cbz'))
+          .renameSync(p.join(dir.path, 'comics', 'S', 'a.cbz'));
+      await scan();
+      expect((await db.addedTimes())['id-a.cbz'], old);
+
+      // Converted (a new book ID), though never opened.
+      await db.moveBook('id-a.cbz', 'new', '/new.cbz');
+      expect((await db.addedTimes())['new'], old);
     });
 
     test('a missing folder keeps its comics', () async {

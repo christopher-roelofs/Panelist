@@ -201,6 +201,9 @@ class LibraryScanner extends Notifier<ScanStatus> {
   Future<void> _scanOnce() async {
     final db = ref.read(databaseProvider);
     state = const ScanStatus(running: true);
+    final now = DateTime.now();
+    // Library folders scanned for the first time.
+    final newRoots = <int>{};
 
     for (final root in await db.roots()) {
       final List<FoundFile> found;
@@ -213,6 +216,7 @@ class LibraryScanner extends Notifier<ScanStatus> {
       final existing = {
         for (final e in await db.entriesOf(root.id)) e.location: e,
       };
+      if (existing.isEmpty) newRoots.add(root.id);
       final seen = <String>{};
       for (final f in found) {
         seen.add(f.location);
@@ -263,6 +267,17 @@ class LibraryScanner extends Notifier<ScanStatus> {
             ref.read(coverVersionsProvider.notifier).bump([c.bookId]);
           }
         }
+        // Comics already in a folder when it joins the library go by their
+        // files' dates, so they aren't all equally new.
+        final modified = DateTime.fromMillisecondsSinceEpoch(e.modified);
+        await db.recordAdded(
+          c.bookId,
+          newRoots.contains(e.rootId) &&
+                  e.modified > 0 &&
+                  modified.isBefore(now)
+              ? modified
+              : now,
+        );
         final info = c.info;
         await db.updateEntry(
           e.location,

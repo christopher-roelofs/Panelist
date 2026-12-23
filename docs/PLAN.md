@@ -204,7 +204,10 @@ another build).
   (`library_model.dart`): ComicInfo first, then the parent folder's name,
   then the file name (`comic_name.dart`). Publisher names are shown exactly
   as written (no merging). Progress joins on the content fingerprint, so it
-  is shared with books opened outside the library.
+  is shared with books opened outside the library. The Recent view shows
+  the 100 comics added last; dates are in `added_books` by book ID, so they
+  survive renaming, tagging and converting (`moveBook`). Comics already in
+  a folder on its first scan use their file dates.
   Search matches every word against series, title, file name, publisher
   and `#number`. Covers of comics that left the library are deleted after
   each scan.

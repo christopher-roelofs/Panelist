@@ -20,11 +20,16 @@ final bookProgressProvider = StreamProvider<Map<String, BookProgress>>(
   (ref) => ref.watch(databaseProvider).watchProgress(),
 );
 
+final _addedProvider = StreamProvider<Map<String, DateTime>>(
+  (ref) => ref.watch(databaseProvider).watchAdded(),
+);
+
 /// Every comic in the library, with reading progress, and publishers named
 /// by the user's rules.
 final libraryComicsProvider = Provider<List<LibraryComic>>((ref) {
   final entries = ref.watch(_entriesProvider).value ?? const [];
   final progress = ref.watch(bookProgressProvider).value ?? const {};
+  final added = ref.watch(_addedProvider).value ?? const {};
   final aliases =
       ref.watch(publisherAliasesProvider).value ?? const PublisherAliases();
   return [
@@ -33,11 +38,12 @@ final libraryComicsProvider = Provider<List<LibraryComic>>((ref) {
         e,
         e.bookId == null ? null : progress[e.bookId],
         publisher: aliases.apply(e.publisher),
+        added: added[e.bookId],
       ),
   ];
 });
 
-enum LibraryView { folders, series, publishers }
+enum LibraryView { folders, series, publishers, recent }
 
 enum LibraryLayout { grid, list }
 

@@ -133,6 +133,10 @@ void main() {
     await tester.tap(find.byTooltip('Show as list'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Show as grid'), findsOneWidget);
+    await tester.tap(find.text('Recent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recently added'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a folder, or the library folder, covers all subfolders', (

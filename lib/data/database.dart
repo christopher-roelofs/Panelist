@@ -96,6 +96,16 @@ class LibraryEntries extends Table {
   Set<Column> get primaryKey => {location};
 }
 
+/// When each library comic was first added, by [Books.id]. Kept apart from
+/// [LibraryEntries], whose rows are replaced when files are renamed or moved.
+class AddedBooks extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get added => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Reading position of a book, without the heavier columns.
 typedef BookProgress = ({int currentPage, int pageCount, bool finished});
 
@@ -141,6 +151,7 @@ class RemoteLibraries extends Table {
     Settings,
     LibraryRoots,
     LibraryEntries,
+    AddedBooks,
     PairedDevices,
     RemoteLibraries,
   ],
@@ -419,9 +430,19 @@ class AppDatabase extends _$AppDatabase {
 
   /// A book's file was converted or moved: its progress, settings and place
   /// in recent books now belong to [newId] at [path]. If [newId] already
-  /// has a row (it was opened too), the one opened last wins.
+  /// has a row (it was opened too), the one opened last wins. It also keeps
+  /// the date it was added.
   Future<void> moveBook(String oldId, String newId, String path) =>
       transaction(() async {
+        if (oldId != newId) {
+          final added = await (select(
+            addedBooks,
+          )..where((b) => b.id.equals(oldId))).getSingleOrNull();
+          if (added != null) {
+            await into(addedBooks)
+                .insertOnConflictUpdate(added.copyWith(id: newId));
+          }
+        }
         final old = await book(oldId);
         if (old == null) return;
         final existing = oldId == newId ? null : await book(newId);
@@ -531,6 +552,23 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteEntries(Iterable<String> locations) =>
       (delete(libraryEntries)..where((e) => e.location.isIn(locations))).go();
+
+  /// Records when a library comic was added, unless that's known already.
+  Future<void> recordAdded(String id, DateTime added) =>
+      into(addedBooks).insert(
+        AddedBooksCompanion.insert(id: id, added: added),
+        mode: InsertMode.insertOrIgnore,
+      );
+
+  /// When library comics were added, by [Books.id].
+  Future<Map<String, DateTime>> addedTimes() async => {
+    for (final b in await select(addedBooks).get()) b.id: b.added,
+  };
+
+  Stream<Map<String, DateTime>> watchAdded() =>
+      select(addedBooks)
+          .watch()
+          .map((rows) => {for (final b in rows) b.id: b.added});
 
   /// Progress of every book that has been opened, by [Books.id].
   Stream<Map<String, BookProgress>> watchProgress() {

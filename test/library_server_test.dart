@@ -94,6 +94,7 @@ void main() {
       ),
     );
     File(p.join(covers.path, 'saga1.png')).writeAsBytesSync(pngHeader(10, 15));
+    await db.recordAdded('saga1', DateTime.utc(2026, 1, 2));
     server = LibraryServer(
       db: db,
       coversDir: covers,
@@ -165,6 +166,7 @@ void main() {
     final r = await call('GET', 'library', token: token);
     final comics = (await json(r))['comics']! as List;
     final saga = RemoteComic.fromJson(comics.first as Map<String, Object?>);
+    expect(saga.added, DateTime.utc(2026, 1, 2));
     expect(saga.id, 'saga1');
     expect(saga.folder, 'Image Comics');
     expect(saga.series, 'Saga');
