@@ -13,6 +13,7 @@ import 'package:panelist/library/library_providers.dart';
 import 'package:panelist/library/library_scanner.dart';
 import 'package:panelist/library/library_view.dart';
 import 'package:panelist/share/remote_library.dart';
+import 'package:panelist/share/remote_widgets.dart';
 
 /// Right-click opens the same sheet as long-press (desktop has no
 /// long-press habit).
@@ -139,6 +140,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('without a folder here, a paired library is still in reach', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          coversDirProvider.overrideWithValue(Directory('/nowhere')),
+          remoteLibrariesProvider.overrideWith(
+            (ref) => Stream.value([
+              const RemoteLibrary(
+                id: 1,
+                serverId: 'pc',
+                name: 'Desktop',
+                address: '127.0.0.1:1',
+                token: 't',
+              ),
+            ]),
+          ),
+          remoteComicsProvider.overrideWith2((id) => _NoRemoteComics(id)),
+          libraryRootsProvider.overrideWith((ref) => Stream.value([])),
+          libraryComicsProvider.overrideWithValue([]),
+          shownLibraryProvider.overrideWith(() => _UnsavedShownLibrary(1)),
+          // A live query would keep the database from closing in fake time.
+          bookProgressProvider.overrideWith((ref) => Stream.value({})),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: LibraryBrowser(onOpenFile: () {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final picker = find.byType(LibrarySourcePicker);
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'This device'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose library folder'), findsOneWidget);
+
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Desktop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose library folder'), findsNothing);
+    expect(find.text('No comics in this library.'), findsOneWidget);
+  });
+
   testWidgets('a folder, or the library folder, covers all subfolders', (
     tester,
   ) async {
@@ -253,3 +303,22 @@ Future<void> _rightClick(WidgetTester tester, Finder target) => tester.tap(
 
 Future<void> _longPress(WidgetTester tester, Finder target) =>
     tester.longPress(target);
+
+/// A paired library with nothing in it, without the network.
+class _NoRemoteComics extends RemoteComicsNotifier {
+  _NoRemoteComics(super.library);
+
+  @override
+  RemoteComics build() => const RemoteComics();
+
+  @override
+  Future<void> refresh() async {}
+}
+
+/// Doesn't save the choice (a database write can't finish in fake time).
+class _UnsavedShownLibrary extends ShownLibrary {
+  _UnsavedShownLibrary(super.initial);
+
+  @override
+  void show(int? library) => state = library;
+}

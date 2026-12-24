@@ -133,9 +133,21 @@ class _LibraryBrowserState extends ConsumerState<LibraryBrowser> {
     if (roots == null) {
       // Still loading.
     } else if (roots.isEmpty) {
-      slivers.add(
+      final paired = ref.watch(remoteLibrariesProvider).value ?? const [];
+      slivers.addAll([
+        // The way back to a paired library.
+        if (paired.isNotEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 8, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: LibrarySourcePicker(),
+              ),
+            ),
+          ),
         SliverToBoxAdapter(child: _SetUpLibrary(onOpenFile: widget.onOpenFile)),
-      );
+      ]);
     } else {
       final query = widget.query.trim();
       final (crumbs, items) = query.isEmpty
