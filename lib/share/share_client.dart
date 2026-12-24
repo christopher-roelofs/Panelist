@@ -100,6 +100,13 @@ class ShareClient {
   }
 
   Future<Map<String, Object?>> _json(HttpClientResponse res) async {
+    if (res.statusCode >= 500) {
+      // The server crashed on this request; its body isn't ours.
+      await res.drain<void>();
+      throw ShareException(
+        'Panelist on $address ran into a problem (error ${res.statusCode})',
+      );
+    }
     final text = await _reading(() => res.transform(utf8.decoder).join());
     final Object? body;
     try {

@@ -135,6 +135,22 @@ void main() {
     expect((await pending)!.comics, hasLength(1));
   });
 
+  test('a failure on the computer is not called another app', () async {
+    final (_, client) = await pairDevice();
+    addTearDown(client.close);
+    await pc.customStatement('DROP TABLE added_books');
+    await expectLater(
+      client.library(),
+      throwsA(
+        isA<ShareException>().having(
+          (e) => e.message,
+          'message',
+          contains('ran into a problem (error 500)'),
+        ),
+      ),
+    );
+  });
+
   test('a paired library loads on a fresh start', () async {
     final (lib, client) = await pairDevice();
     client.close();

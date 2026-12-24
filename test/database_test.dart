@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -25,6 +26,28 @@ void main() {
     expect(again.cover, [1, 2, 3]);
     expect(again.path, '/moved/a.cbz');
   });
+
+  test(
+    'a database from before a table was added gets it, keeping the rest',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('panelist_db');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/panelist.sqlite');
+      final old = AppDatabase(NativeDatabase(file));
+      await old.recordOpened(id: 'b', path: '/b.cbz', title: 'b', pageCount: 9);
+      await old.saveProgress('b', 4);
+      await old.customStatement('DROP TABLE added_books');
+      await old.close();
+
+      final now = AppDatabase(NativeDatabase(file));
+      addTearDown(now.close);
+      final added = DateTime(2026, 1, 2);
+      expect(await now.addedTimes(), isEmpty);
+      await now.recordAdded('b', added);
+      expect(await now.addedTimes(), {'b': added});
+      expect((await now.book('b'))!.currentPage, 4);
+    },
+  );
 
   test('a comic saved to a new address keeps its entry and progress', () async {
     await db.addRoot('content://tree', 'Comics');

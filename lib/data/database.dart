@@ -172,6 +172,19 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
+  /// Drift only creates tables in a new database. One from an older Panelist
+  /// gets any added since (existing tables are left as they are).
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (details) async {
+      if (details.wasCreated) return;
+      final m = createMigrator();
+      for (final table in allTables) {
+        await m.createTable(table); // IF NOT EXISTS
+      }
+    },
+  );
+
   Future<Book?> book(String id) =>
       (select(books)..where((b) => b.id.equals(id))).getSingleOrNull();
 
