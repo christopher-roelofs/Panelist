@@ -19,6 +19,7 @@ import '../library/library_view.dart';
 import '../platform/android_documents.dart';
 import '../reader/open_book.dart';
 import '../settings/settings_screen.dart';
+import '../share/remote_library.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -141,8 +142,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       for (final b in recents)
         if (!b.finished) b,
     ];
-    final hasLibrary =
-        ref.watch(libraryRootsProvider).value?.isNotEmpty ?? false;
+    // The library on screen: this device's folders, or a paired library.
+    final roots = ref.watch(shownRootsProvider) ?? const <LibraryRoot>[];
+    final hasLibrary = roots.isNotEmpty;
+    final remote = hasLibrary && isRemoteLocation(roots.first.location)
+        ? ref.watch(shownLibraryProvider)
+        : null;
     final scan = ref.watch(libraryScanProvider);
     final scheme = Theme.of(context).colorScheme;
 
@@ -197,12 +202,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               if (hasLibrary && _query == null)
                 IconButton(
-                  tooltip: scan.running
+                  tooltip: remote != null
+                      ? 'Refresh library'
+                      : scan.running
                       ? 'Scanning (${scan.done} of ${scan.total})'
                       : 'Rescan library',
                   icon: const Icon(Icons.refresh),
-                  onPressed: () =>
-                      ref.read(libraryScanProvider.notifier).scan(),
+                  onPressed: () => remote != null
+                      ? ref
+                            .read(remoteComicsProvider(remote).notifier)
+                            .refresh()
+                      : ref.read(libraryScanProvider.notifier).scan(),
                 ),
               IconButton(
                 tooltip: 'Open file',
